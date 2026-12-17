@@ -1,0 +1,25 @@
+# IDE configuration
+.idea/
+.vscode/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# AI models and local data
+.ollama/
+*.gguf
+.evaluation/
+
+# Logs and benchmark results
+*.log
+lesson14-*.json
+cpu-*.json
+gpu-*.json
