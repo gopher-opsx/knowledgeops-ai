@@ -1,0 +1,8 @@
+services:
+  python-dev:
+    image: python:3.12-slim
+    working_dir: /workspace
+    volumes:
+      - ./labs:/workspace:ro
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"

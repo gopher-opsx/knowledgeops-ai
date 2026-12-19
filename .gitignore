@@ -23,3 +23,4 @@ __pycache__/
 lesson14-*.json
 cpu-*.json
 gpu-*.json
+/lesson14-stream.jsonl
