@@ -1,4 +1,6 @@
 import logging
+import time
+from uuid import uuid4
 import os
 from contextlib import asynccontextmanager
 from typing import Literal
@@ -6,7 +8,8 @@ from typing import Literal
 import httpx
 import psycopg
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 from lesson_027 import ModelResponseError, build_graph
@@ -17,7 +20,11 @@ from lesson_028 import (
 )
 
 
-logger = logging.getLogger("knowledgeops.api")
+from lesson_022 import EMBEDDING_MODEL, OLLAMA_BASE_URL
+from lesson_023 import COLLECTION, connect_db
+
+
+logger = logging.getLogger("uvicorn.error.knowledgeops")
 
 
 class AskRequest(BaseModel):
@@ -182,3 +189,135 @@ def ask(request: AskRequest) -> AskResponse:
         raise HTTPException(
             500, "Knowledge workflow failed"
         ) from None
+
+
+
+def check_models() -> bool:
+
+    required = {
+        os.getenv("OLLAMA_MODEL", "qwen3:4b").strip(),
+        EMBEDDING_MODEL,
+    }
+
+    with httpx.Client(
+        timeout=3.0,
+        trust_env=False,
+    ) as client:
+
+        response = client.get(
+            f"{OLLAMA_BASE_URL}/api/tags"
+        )
+
+        response.raise_for_status()
+        data = response.json()
+
+    models = data.get("models") if isinstance(data, dict) else None
+
+    if not isinstance(models, list):
+        return False
+
+    installed = {
+        item["name"]
+        for item in models
+        if isinstance(item, dict)
+        and isinstance(item.get("name"), str)
+    }
+
+    return required.issubset(installed)
+
+
+def check_database() -> bool:
+
+    with connect_db() as conn:
+
+        with conn.cursor() as cur:
+
+            cur.execute(
+                "SET statement_timeout = '2000ms'"
+            )
+
+            cur.execute(
+                """
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM public.document_chunks
+                    WHERE collection = %s
+                      AND embedding_model = %s
+                )
+                """,
+                (COLLECTION, EMBEDDING_MODEL),
+            )
+
+            row = cur.fetchone()
+
+    return bool(row and row[0])
+
+
+@app.get("/ready")
+def ready():
+
+    try:
+        models_ok = check_models()
+    except (httpx.HTTPError, ValueError):
+        models_ok = False
+
+    try:
+        database_ok = check_database()
+    except (psycopg.Error, ValueError):
+        database_ok = False
+
+    ready_now = models_ok and database_ok
+
+    return JSONResponse(
+        status_code=200 if ready_now else 503,
+        content={
+            "status": "ready" if ready_now else "not_ready",
+            "checks": {
+                "models": models_ok,
+                "knowledge_database": database_ok,
+            },
+        },
+    )
+
+
+@app.middleware("http")
+async def observe_request(request: Request, call_next):
+
+    request_id = uuid4().hex
+    started = time.perf_counter()
+
+    path = request.url.path
+
+    route = (
+        path
+        if path in {"/health", "/ready", "/ask"}
+        else "other"
+    )
+
+    status_code = 500
+
+    try:
+
+        response = await call_next(request)
+        status_code = response.status_code
+
+        response.headers["X-Request-ID"] = request_id
+
+        return response
+
+    finally:
+
+        duration_ms = (
+            time.perf_counter() - started
+        ) * 1000
+
+        if route != "/health" or status_code != 200:
+
+            logger.info(
+                "request_complete id=%s route=%s "
+                "status=%s duration_ms=%.2f",
+                request_id,
+                route,
+                status_code,
+                duration_ms,
+            )
