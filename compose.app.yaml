@@ -1,0 +1,44 @@
+x-app-environment: &app-environment
+  OLLAMA_BASE_URL: http://ollama:11434
+  OLLAMA_MODEL: qwen3:4b
+  PGHOST: postgres
+  PGPORT: "5432"
+  PGDATABASE: knowledgeops
+  PGUSER: knowledgeops
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+  LANGSMITH_TRACING: "false"
+  LANGCHAIN_TRACING_V2: "false"
+  LANGCHAIN_TRACING: "false"
+
+services:
+  api:
+    image: knowledgeops-ai-api:lesson-029
+    build:
+      context: ./labs
+      dockerfile: Dockerfile
+    environment: *app-environment
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      ollama:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+
+  ingest:
+    image: knowledgeops-ai-api:lesson-029
+    profiles: ["tools"]
+    environment: *app-environment
+    command: ["python", "lesson_025.py", "--documents", "/app/documents"]
+    volumes:
+      - type: bind
+        source: ./labs/documents
+        target: /app/documents
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      ollama:
+        condition: service_started
+      postgres:
+        condition: service_healthy
