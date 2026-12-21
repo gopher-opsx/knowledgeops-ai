@@ -44,3 +44,7 @@ Application foundation established.
 Practical implementation will progress throughout the course.
 
 No mandatory paid AI APIs or cloud services are required.
+
+## Student Installation
+
+See the [Student Installation Guide](docs/student-setup.md).
