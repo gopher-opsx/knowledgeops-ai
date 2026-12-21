@@ -1,0 +1,12 @@
+**
+!Dockerfile
+!.dockerignore
+!requirements.txt
+!requirements.lock.txt
+!knowledgeops_api.py
+!lesson_022.py
+!lesson_023.py
+!lesson_025.py
+!lesson_026.py
+!lesson_027.py
+!lesson_028.py
