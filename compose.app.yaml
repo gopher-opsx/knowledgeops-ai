@@ -12,11 +12,14 @@ x-app-environment: &app-environment
 
 services:
   api:
-    image: knowledgeops-ai-api:lesson-031
+    image: knowledgeops-ai-api:lesson-033
     build:
       context: ./labs
       dockerfile: Dockerfile
-    environment: *app-environment
+    environment:
+      <<: *app-environment
+      PGUSER: knowledgeops_reader
+      POSTGRES_PASSWORD: ${POSTGRES_READER_PASSWORD:?Set POSTGRES_READER_PASSWORD in .env}
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -40,7 +43,7 @@ services:
         max-file: "3"
 
   ingest:
-    image: knowledgeops-ai-api:lesson-031
+    image: knowledgeops-ai-api:lesson-033
     profiles: ["tools"]
     environment: *app-environment
     command: ["python", "lesson_025.py", "--documents", "/app/documents"]

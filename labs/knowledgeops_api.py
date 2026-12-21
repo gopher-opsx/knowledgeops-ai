@@ -10,6 +10,7 @@ import psycopg
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field, field_validator
 
 from lesson_027 import ModelResponseError, build_graph
@@ -321,3 +322,15 @@ async def observe_request(request: Request, call_next):
                 status_code,
                 duration_ms,
             )
+
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(
+    request: Request,
+    exc: RequestValidationError,
+):
+    return JSONResponse(
+        status_code=422,
+        content={"detail": "Invalid request"},
+    )
